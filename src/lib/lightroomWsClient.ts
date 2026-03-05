@@ -31,7 +31,7 @@ export class LightroomWsClient {
 
   constructor(options: WsConnectionOptions) {
     this.url = options.url
-    this.timeoutMs = options.timeoutMs ?? 4000
+    this.timeoutMs = options.timeoutMs ?? 20000
   }
 
   connect(): Promise<void> {
