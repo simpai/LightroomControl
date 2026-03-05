@@ -1,0 +1,90 @@
+import type { AdjustmentControlDefinition, ControlGroup } from './types'
+
+export const CONTROL_GROUP_ORDER: ControlGroup[] = ['조명', '색상', 'Effect']
+
+export const CONTROL_DEFINITIONS: AdjustmentControlDefinition[] = [
+  {
+    id: 'exposure',
+    label: 'Exposure',
+    group: '조명',
+    parameterCandidates: ['Exposure2012', 'Exposure'],
+    matchHints: ['exposure'],
+    fallback: { min: -5, max: 5, precision: 0.01, smallStep: 0.1, largeStep: 0.5 },
+    shortcuts: {
+      smallDecrement: 'a',
+      smallIncrement: 'd',
+      largeDecrement: 'shift+a',
+      largeIncrement: 'shift+d',
+    },
+  },
+  {
+    id: 'contrast',
+    label: 'Contrast',
+    group: '조명',
+    parameterCandidates: ['Contrast2012', 'Contrast'],
+    matchHints: ['contrast'],
+    fallback: { min: -100, max: 100, precision: 1, smallStep: 5, largeStep: 20 },
+    shortcuts: {
+      smallDecrement: 's',
+      smallIncrement: 'f',
+      largeDecrement: 'shift+s',
+      largeIncrement: 'shift+f',
+    },
+  },
+  {
+    id: 'highlights',
+    label: 'Highlight',
+    group: '조명',
+    parameterCandidates: ['Highlights2012', 'Highlight2012', 'Highlights', 'Highlight'],
+    matchHints: ['highlight'],
+    fallback: { min: -100, max: 100, precision: 1, smallStep: 5, largeStep: 20 },
+  },
+  {
+    id: 'shadows',
+    label: 'Shadow',
+    group: '조명',
+    parameterCandidates: ['Shadows2012', 'Shadow2012', 'Shadows', 'Shadow'],
+    matchHints: ['shadow'],
+    fallback: { min: -100, max: 100, precision: 1, smallStep: 5, largeStep: 20 },
+  },
+  {
+    id: 'vibrance',
+    label: 'Vibrance',
+    group: '색상',
+    parameterCandidates: ['Vibrance'],
+    matchHints: ['vibrance'],
+    fallback: { min: -100, max: 100, precision: 1, smallStep: 5, largeStep: 20 },
+  },
+  {
+    id: 'temperature',
+    label: 'Temp',
+    group: '색상',
+    parameterCandidates: ['Temperature', 'Temp'],
+    matchHints: ['temperature', 'temp'],
+    fallback: { min: -100, max: 100, precision: 1, smallStep: 5, largeStep: 20 },
+  },
+  {
+    id: 'tint',
+    label: 'Tint',
+    group: '색상',
+    parameterCandidates: ['Tint'],
+    matchHints: ['tint'],
+    fallback: { min: -150, max: 150, precision: 1, smallStep: 5, largeStep: 20 },
+  },
+  {
+    id: 'dehaze',
+    label: 'Dehaze',
+    group: 'Effect',
+    parameterCandidates: ['Dehaze'],
+    matchHints: ['dehaze'],
+    fallback: { min: -100, max: 100, precision: 1, smallStep: 5, largeStep: 20 },
+  },
+  {
+    id: 'texture',
+    label: 'Texture',
+    group: 'Effect',
+    parameterCandidates: ['Texture'],
+    matchHints: ['texture'],
+    fallback: { min: -100, max: 100, precision: 1, smallStep: 5, largeStep: 20 },
+  },
+]
