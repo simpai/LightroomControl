@@ -23,6 +23,25 @@ export interface WsConnectionOptions {
   timeoutMs?: number
 }
 
+const createRequestId = (): string => {
+  const cryptoApi = globalThis.crypto
+
+  if (cryptoApi && typeof cryptoApi.randomUUID === 'function') {
+    return cryptoApi.randomUUID()
+  }
+
+  if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16)
+    cryptoApi.getRandomValues(bytes)
+    bytes[6] = (bytes[6] & 0x0f) | 0x40
+    bytes[8] = (bytes[8] & 0x3f) | 0x80
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+  }
+
+  return `req-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
 export class LightroomWsClient {
   private ws: WebSocket | null = null
   private readonly url: string
@@ -41,20 +60,52 @@ export class LightroomWsClient {
 
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(this.url)
+      let settled = false
+      const timer = window.setTimeout(() => {
+        fail(`WebSocket 연결 시간 초과 (${this.timeoutMs}ms)`)
+      }, this.timeoutMs)
+
+      const cleanup = () => {
+        window.clearTimeout(timer)
+        socket.removeEventListener('open', handleOpen)
+        socket.removeEventListener('error', handleError)
+        socket.removeEventListener('close', handleCloseBeforeOpen)
+      }
+
+      const fail = (message: string) => {
+        if (settled) {
+          return
+        }
+        settled = true
+        cleanup()
+        reject(new Error(message))
+      }
 
       const handleOpen = () => {
+        if (settled) {
+          return
+        }
+        settled = true
+        cleanup()
         this.ws = socket
+        socket.addEventListener('message', (event) => this.handleMessage(event.data))
+        socket.addEventListener('close', () => this.handleDisconnect())
         resolve()
       }
 
       const handleError = () => {
-        reject(new Error('WebSocket 연결에 실패했습니다.'))
+        fail('WebSocket 연결에 실패했습니다.')
       }
 
-      socket.addEventListener('open', handleOpen, { once: true })
-      socket.addEventListener('error', handleError, { once: true })
-      socket.addEventListener('message', (event) => this.handleMessage(event.data))
-      socket.addEventListener('close', () => this.handleDisconnect())
+      const handleCloseBeforeOpen = (event: CloseEvent) => {
+        const reason = event.reason?.trim()
+        const suffix = reason ? ` (${reason})` : ''
+        fail(`WebSocket 연결이 닫혔습니다.${suffix}`)
+      }
+
+      socket.addEventListener('open', handleOpen)
+      socket.addEventListener('error', handleError)
+      socket.addEventListener('close', handleCloseBeforeOpen)
     })
   }
 
@@ -84,7 +135,7 @@ export class LightroomWsClient {
       return Promise.reject(new Error('WebSocket이 연결되어 있지 않습니다.'))
     }
 
-    const requestId = crypto.randomUUID()
+    const requestId = createRequestId()
     const payload: WsRequest = {
       requestId,
       message,

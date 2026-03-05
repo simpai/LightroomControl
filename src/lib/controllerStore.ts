@@ -8,7 +8,7 @@ type ConnectionStatus = 'disconnected' | 'connecting' | 'connected'
 
 interface ConnectionConfig {
   host: string
-  port: number
+  port: number | null
   appName: string
   appVersion: string
   clientGuid: string | null
@@ -36,7 +36,7 @@ export interface ControllerStoreState extends PersistedControllerState {
   controlStates: Record<string, ControlRuntimeState>
   selectedControlIndex: number
   setConnectionHost: (host: string) => void
-  setConnectionPort: (port: number) => void
+  setConnectionPort: (port: number | null) => void
   requestPreInteractionRefresh: () => void
   connect: () => Promise<void>
   disconnect: () => void
@@ -53,7 +53,7 @@ export interface ControllerStoreState extends PersistedControllerState {
 
 const DEFAULT_CONNECTION: ConnectionConfig = {
   host: typeof window !== 'undefined' ? window.location.hostname || '127.0.0.1' : '127.0.0.1',
-  port: 7682,
+  port: null,
   appName: 'LightroomControl PWA',
   appVersion: '0.1.0',
   clientGuid: null,
@@ -63,6 +63,17 @@ let client: LightroomWsClient | null = null
 let connectSequence = 0
 let interactionQueue: Promise<void> = Promise.resolve()
 const PHOTO_NAVIGATION_SYNC_DELAY_MS = 120
+
+const isTimeoutError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) {
+    return false
+  }
+  return error.message.includes('시간 초과') || error.message.toLowerCase().includes('timeout')
+}
+
+const isValidPort = (port: number | null): port is number => {
+  return port !== null && Number.isInteger(port) && port > 0 && port <= 65535
+}
 
 const clamp = (value: number, min: number, max: number): number => {
   return Math.min(max, Math.max(min, value))
@@ -590,6 +601,15 @@ export const controllerStore = createStore<ControllerStoreState>()(
       connect: async () => {
         const sequence = ++connectSequence
         const { host, port, appName, appVersion, clientGuid } = get().connection
+        if (!isValidPort(port)) {
+          set((state) => ({
+            ...state,
+            status: 'disconnected',
+            connectionError: '포트 번호를 입력하세요. (1~65535)',
+            lightroomVersion: null,
+          }))
+          return
+        }
         const url = `ws://${host}:${port}`
 
         if (client) {
@@ -609,7 +629,17 @@ export const controllerStore = createStore<ControllerStoreState>()(
         try {
           await wsClient.connect()
 
-          const registerResponse = await wsClient.register(appName, appVersion, clientGuid)
+          let registerResponse: unknown
+          try {
+            registerResponse = await wsClient.register(appName, appVersion, clientGuid)
+          } catch (error) {
+            if (!clientGuid || !isTimeoutError(error)) {
+              throw error
+            }
+
+            // Some environments fail to respond when reusing an old client GUID.
+            registerResponse = await wsClient.register(appName, appVersion, null)
+          }
           const registerValues = asArray(registerResponse)
           const nextClientGuid =
             typeof registerValues[0] === 'string' ? registerValues[0] : clientGuid
@@ -775,12 +805,17 @@ export const controllerStore = createStore<ControllerStoreState>()(
       }),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as PersistedControllerState | undefined
+        const persistedPort = persisted?.connection?.port
+        const normalizedPort = typeof persistedPort === 'number' && Number.isInteger(persistedPort)
+          ? persistedPort
+          : null
         const merged: ControllerStoreState = {
           ...currentState,
           ...persisted,
           connection: {
             ...currentState.connection,
             ...(persisted?.connection ?? {}),
+            port: normalizedPort,
           },
         }
 

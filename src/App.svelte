@@ -126,6 +126,10 @@
   }
 
   const handlePortInput = (rawPort: string) => {
+    if (!rawPort.trim()) {
+      controllerStore.getState().setConnectionPort(null)
+      return
+    }
     const port = Number(rawPort)
     if (Number.isInteger(port) && port > 0 && port <= 65535) {
       controllerStore.getState().setConnectionPort(port)
@@ -136,7 +140,11 @@
     window.addEventListener('keydown', handleGlobalKeydown)
     window.addEventListener('focus', handleWindowFocus)
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    if (controllerStore.getState().status === 'disconnected') {
+    const state = controllerStore.getState()
+    if (state.connection.port === null) {
+      showSettings = true
+    }
+    if (state.status === 'disconnected' && state.connection.port !== null) {
       void controllerStore.getState().connect()
     }
     return () => {
@@ -173,9 +181,10 @@
           Port
           <input
             type="number"
-            value={$controller.connection.port}
+            value={$controller.connection.port ?? ''}
             min="1"
             max="65535"
+            placeholder="8765"
             on:input={(event) => handlePortInput((event.currentTarget as HTMLInputElement).value)}
           />
         </label>
@@ -193,7 +202,11 @@
               연결 중...
             </button>
           {:else}
-            <button type="button" on:click={() => controllerStore.getState().connect()}>
+            <button
+              type="button"
+              disabled={$controller.connection.port === null}
+              on:click={() => controllerStore.getState().connect()}
+            >
               Lightroom 연결
             </button>
           {/if}
@@ -201,6 +214,9 @@
       </div>
 
       <div class="connection-meta">
+        {#if $controller.connectionError}
+          <p class="error">연결 오류: {$controller.connectionError}</p>
+        {/if}
         <p class="hint">
           키보드: ↑/↓ 컴포넌트 이동, ←/→ 소량 조절, Shift+←/→ 큰값 조절, PgUp/PgDn 이미지 이동
         </p>
